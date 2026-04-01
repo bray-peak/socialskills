@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conversation Starter Game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f5f5f0; min-height: 100vh; padding: 12px; }
+  #app { max-width: 700px; margin: 0 auto; background: white; border-radius: 20px; padding: 16px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  .header { text-align: center; padding: 16px 0 8px; }
+  .header h1 { font-size: 24px; font-weight: 600; color: #222; }
+  .header p { font-size: 15px; color: #666; margin-top: 4px; }
+  .score-bar { display: flex; align-items: center; justify-content: center; gap: 16px; background: #EAF3DE; border-radius: 16px; padding: 10px 20px; margin: 12px 0; }
+  .score-num { font-size: 28px; font-weight: 600; color: #3B6D11; }
+  .score-label { font-size: 14px; color: #3B6D11; }
+  .section-title { font-size: 16px; font-weight: 600; color: #222; margin: 14px 0 8px; text-align: center; }
+  .starters-pool { display: flex; flex-wrap: wrap; gap: 8px; min-height: 60px; padding: 10px; background: #f5f5f0; border-radius: 14px; border: 2px dashed #ccc; justify-content: center; }
+  .starter-chip { background: #CECBF6; color: #3C3489; border-radius: 20px; padding: 8px 16px; font-size: 14px; font-weight: 500; cursor: grab; user-select: none; border: 2px solid transparent; transition: transform 0.1s, box-shadow 0.1s; touch-action: none; }
+  .starter-chip:active { cursor: grabbing; transform: scale(1.07); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+  .starter-chip.dragging { opacity: 0.4; }
+  .scenarios { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  @media (max-width: 500px) { .scenarios { grid-template-columns: 1fr; } }
+  .scenario-card { background: #fff; border: 2px solid #e0e0e0; border-radius: 14px; padding: 10px; min-height: 110px; }
+  .scenario-card.over { border-color: #1D9E75; background: #E1F5EE; }
+  .scenario-icon { font-size: 28px; display: block; text-align: center; margin-bottom: 4px; }
+  .scenario-name { font-size: 13px; font-weight: 600; color: #333; text-align: center; margin-bottom: 6px; }
+  .drop-zone { min-height: 44px; border: 1.5px dashed #bbb; border-radius: 10px; padding: 6px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: center; }
+  .drop-zone .starter-chip { font-size: 12px; padding: 5px 10px; cursor: pointer; }
+  .drop-zone-label { font-size: 11px; color: #aaa; }
+  .feedback-box { min-height: 52px; background: #f5f5f0; border-radius: 12px; padding: 10px 14px; margin: 10px 0; font-size: 14px; color: #666; text-align: center; transition: background 0.3s; }
+  .feedback-box.correct { background: #EAF3DE; color: #27500A; }
+  .feedback-box.wrong { background: #FCEBEB; color: #791F1F; }
+  .btn-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+  .btn { padding: 10px 22px; border-radius: 12px; border: 2px solid; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform 0.1s; }
+  .btn:active { transform: scale(0.97); }
+  .btn-check { background: #1D9E75; color: white; border-color: #0F6E56; }
+  .btn-next { background: #7F77DD; color: white; border-color: #534AB7; }
+  .btn-reset { background: #f5f5f0; color: #666; border-color: #ccc; }
+  .progress-track { background: #e0e0e0; border-radius: 8px; height: 10px; margin: 8px 0; overflow: hidden; }
+  .progress-fill { height: 100%; background: #1D9E75; border-radius: 8px; transition: width 0.5s; }
+  .celebrate { text-align: center; font-size: 32px; animation: pop 0.4s ease; }
+  @keyframes pop { 0%{transform:scale(0.5);opacity:0} 70%{transform:scale(1.2)} 100%{transform:scale(1);opacity:1} }
+  .tip-box { background: #E6F1FB; border-radius: 12px; padding: 10px 14px; font-size: 13px; color: #0C447C; margin: 8px 0; text-align: center; }
+  .level-badge { background: #F5C4B3; color: #712B13; border-radius: 20px; padding: 4px 14px; font-size: 13px; font-weight: 600; }
+  #earn-display { text-align: center; margin: 6px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <h1>🗣️ Conversation Starter Game</h1>
+    <p>Learn how to start a conversation — it's fun and easy!</p>
+  </div>
+
+  <div class="score-bar">
+    <div>
+      <div class="score-label">⭐ Your Points</div>
+      <div class="score-num" id="score-display">0</div>
+    </div>
+    <div id="stars-display" style="font-size:22px"></div>
+    <div>
+      <div class="score-label">Level</div>
+      <span class="level-badge" id="level-display">Beginner</span>
+    </div>
+  </div>
+
+  <div class="progress-track">
+    <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+  </div>
+
+  <div class="tip-box">👆 Drag a conversation starter and drop it into the right situation!</div>
+
+  <div class="section-title" id="round-title">Round 1 — Match the starter to the situation</div>
+
+  <div class="starters-pool" id="starters-pool"></div>
+
+  <div class="scenarios" id="scenarios"></div>
+
+  <div class="feedback-box" id="feedback-box">Pick up a card and drop it on a situation below!</div>
+
+  <div class="btn-row">
+    <button class="btn btn-check" onclick="checkAnswers()">✅ Check My Answers</button>
+    <button class="btn btn-next" id="btn-next" onclick="nextRound()" style="display:none">➡️ Next Round</button>
+    <button class="btn btn-reset" onclick="resetGame()">🔄 Start Over</button>
+  </div>
+
+  <div id="earn-display"></div>
+</div>
+
+<script>
+const STORAGE_KEY = 'social_skills_points';
+const LEVEL_THRESHOLDS = [0, 30, 70, 120, 200];
+const LEVEL_NAMES = ['Beginner', 'Explorer', 'Connector', 'Star Talker', 'Champion'];
+
+const rounds = [
+  {
+    title: 'Round 1 — At School or Work',
+    starters: [
+      { text: 'How was your weekend?', fits: [0] },
+      { text: 'Did you watch any good shows lately?', fits: [1] },
+      { text: 'What do you think about this weather?', fits: [0, 1, 2, 3] },
+      { text: 'Can I sit here with you?', fits: [2] },
+      { text: 'Do you need any help?', fits: [3] },
+    ],
+    scenarios: [
+      { icon: '🏫', name: 'Talking to a classmate', id: 0 },
+      { icon: '📺', name: 'Chatting about hobbies', id: 1 },
+      { icon: '🍽️', name: 'Joining someone at lunch', id: 2 },
+      { icon: '🤝', name: 'Helping someone out', id: 3 },
+    ]
+  },
+  {
+    title: 'Round 2 — Making New Friends',
+    starters: [
+      { text: 'I love your shirt! Where did you get it?', fits: [0] },
+      { text: 'Have you been here before?', fits: [1] },
+      { text: 'What kind of music do you like?', fits: [2] },
+      { text: 'My name is ___. What\'s yours?', fits: [0, 1, 2, 3] },
+      { text: 'That looks really cool — what is it?', fits: [3] },
+    ],
+    scenarios: [
+      { icon: '👋', name: 'Meeting someone new', id: 0 },
+      { icon: '📍', name: 'At a new place', id: 1 },
+      { icon: '🎵', name: 'Talking about interests', id: 2 },
+      { icon: '🔍', name: 'Curious about something', id: 3 },
+    ]
+  },
+  {
+    title: 'Round 3 — Everyday Conversations',
+    starters: [
+      { text: 'Did you hear about the game last night?', fits: [0] },
+      { text: 'What are you up to today?', fits: [1] },
+      { text: 'I really like this place!', fits: [2] },
+      { text: 'You look like you\'re having fun!', fits: [3] },
+      { text: 'What\'s your favorite thing to do on weekends?', fits: [1, 3] },
+    ],
+    scenarios: [
+      { icon: '🏈', name: 'Talking about sports or news', id: 0 },
+      { icon: '📅', name: 'Asking about plans', id: 1 },
+      { icon: '🏪', name: 'At a shop or event', id: 2 },
+      { icon: '😄', name: 'Giving a compliment', id: 3 },
+    ]
+  }
+];
+
+let currentRound = 0;
+let points = parseInt(localStorage.getItem(STORAGE_KEY) || '0');
+let placements = {};
+let dragItem = null;
+let checkedThisRound = false;
+
+function savePoints() { localStorage.setItem(STORAGE_KEY, String(points)); }
+
+function getLevel() {
+  for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
+    if (points >= LEVEL_THRESHOLDS[i]) return i;
+  }
+  return 0;
+}
+
+function updateScoreUI() {
+  document.getElementById('score-display').textContent = points;
+  const lvl = getLevel();
+  document.getElementById('level-display').textContent = LEVEL_NAMES[lvl];
+  document.getElementById('stars-display').textContent = '⭐'.repeat(Math.min(lvl + 1, 5));
+  const pct = lvl < 4
+    ? ((points - LEVEL_THRESHOLDS[lvl]) / (LEVEL_THRESHOLDS[lvl+1] - LEVEL_THRESHOLDS[lvl]) * 100)
+    : 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+function buildRound() {
+  placements = {};
+  checkedThisRound = false;
+  document.getElementById('btn-next').style.display = 'none';
+  document.getElementById('feedback-box').className = 'feedback-box';
+  document.getElementById('feedback-box').textContent = 'Pick up a card and drop it on a situation below!';
+  document.getElementById('earn-display').innerHTML = '';
+
+  const round = rounds[currentRound];
+  document.getElementById('round-title').textContent = round.title;
+
+  const pool = document.getElementById('starters-pool');
+  pool.innerHTML = '';
+  round.starters.forEach((s, i) => pool.appendChild(makeChip(s.text, i)));
+
+  const sc = document.getElementById('scenarios');
+  sc.innerHTML = '';
+  round.scenarios.forEach(scenario => {
+    const card = document.createElement('div');
+    card.className = 'scenario-card';
+    card.dataset.id = scenario.id;
+    card.innerHTML = `<span class="scenario-icon">${scenario.icon}</span>
+      <div class="scenario-name">${scenario.name}</div>
+      <div class="drop-zone" id="dz-${scenario.id}"><span class="drop-zone-label">Drop here</span></div>`;
+    card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('over'); });
+    card.addEventListener('dragleave', () => card.classList.remove('over'));
+    card.addEventListener('drop', e => { e.preventDefault(); card.classList.remove('over'); handleDrop(scenario.id); });
+    sc.appendChild(card);
+  });
+}
+
+function makeChip(text, idx) {
+  const chip = document.createElement('div');
+  chip.className = 'starter-chip';
+  chip.textContent = text;
+  chip.dataset.idx = idx;
+  chip.draggable = true;
+  chip.addEventListener('dragstart', () => { dragItem = idx; setTimeout(() => chip.classList.add('dragging'), 0); });
+  chip.addEventListener('dragend', () => chip.classList.remove('dragging'));
+
+  let clone;
+  chip.addEventListener('touchstart', e => {
+    dragItem = idx;
+    const t = e.touches[0];
+    clone = chip.cloneNode(true);
+    clone.style.cssText = `position:fixed;pointer-events:none;opacity:0.85;z-index:9999;font-size:13px;padding:6px 12px;border-radius:20px;background:#CECBF6;color:#3C3489;font-family:inherit;`;
+    clone.style.left = (t.clientX - 50) + 'px';
+    clone.style.top = (t.clientY - 20) + 'px';
+    document.body.appendChild(clone);
+  }, {passive:true});
+  chip.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    if (clone) { clone.style.left = (t.clientX - 50) + 'px'; clone.style.top = (t.clientY - 20) + 'px'; }
+    document.querySelectorAll('.scenario-card').forEach(c => c.classList.remove('over'));
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+    if (el) { const sc = el.closest('.scenario-card'); if (sc) sc.classList.add('over'); }
+  }, {passive:false});
+  chip.addEventListener('touchend', e => {
+    if (clone) { clone.remove(); clone = null; }
+    document.querySelectorAll('.scenario-card').forEach(c => c.classList.remove('over'));
+    const t = e.changedTouches[0];
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+    if (el) { const sc = el.closest('.scenario-card'); if (sc) handleDrop(parseInt(sc.dataset.id)); }
+  });
+  return chip;
+}
+
+function handleDrop(scenarioId) {
+  if (checkedThisRound || dragItem === null) return;
+  for (let k in placements) { if (placements[k] === dragItem) delete placements[k]; }
+  placements[scenarioId] = dragItem;
+
+  const round = rounds[currentRound];
+  round.scenarios.forEach(sc => {
+    const dz = document.getElementById('dz-' + sc.id);
+    if (placements[sc.id] !== undefined) {
+      const s = round.starters[placements[sc.id]];
+      dz.innerHTML = '';
+      const chip = makeChip(s.text, placements[sc.id]);
+      chip.style.fontSize = '12px'; chip.style.padding = '5px 10px';
+      const capturedScId = sc.id, capturedIdx = placements[sc.id];
+      chip.addEventListener('click', () => {
+        if (checkedThisRound) return;
+        delete placements[capturedScId];
+        document.getElementById('starters-pool').appendChild(makeChip(s.text, capturedIdx));
+        dz.innerHTML = '<span class="drop-zone-label">Drop here</span>';
+      });
+      dz.appendChild(chip);
+    } else {
+      dz.innerHTML = '<span class="drop-zone-label">Drop here</span>';
+    }
+  });
+
+  document.querySelectorAll('#starters-pool .starter-chip').forEach(c => {
+    if (parseInt(c.dataset.idx) === dragItem) c.remove();
+  });
+  dragItem = null;
+  document.getElementById('feedback-box').textContent = 'Great! Keep going, or press Check My Answers!';
+}
+
+function checkAnswers() {
+  if (checkedThisRound) return;
+  const total = Object.keys(placements).length;
+  if (total === 0) {
+    document.getElementById('feedback-box').className = 'feedback-box wrong';
+    document.getElementById('feedback-box').textContent = '😊 Try placing some cards first!';
+    return;
+  }
+  checkedThisRound = true;
+  const round = rounds[currentRound];
+  let correct = 0;
+  for (let scId in placements) {
+    if (round.starters[placements[scId]].fits.includes(parseInt(scId))) correct++;
+  }
+  const earned = correct * 10;
+  points += earned;
+  savePoints();
+  updateScoreUI();
+
+  const fb = document.getElementById('feedback-box');
+  if (correct === total && total === round.starters.length) {
+    fb.className = 'feedback-box correct';
+    fb.textContent = `🎉 Amazing! You got ALL of them right! +${earned} points!`;
+    document.getElementById('earn-display').innerHTML = `<div class="celebrate">🏆</div><div style="font-size:14px;color:#27500A;margin-top:4px">You earned <strong>+${earned} points</strong> this round!</div>`;
+  } else if (correct > 0) {
+    fb.className = 'feedback-box correct';
+    fb.textContent = `👍 Good job! ${correct} out of ${total} matched! +${earned} points!`;
+    document.getElementById('earn-display').innerHTML = `<div style="font-size:14px;color:#27500A;margin-top:4px">You earned <strong>+${earned} points</strong>!</div>`;
+  } else {
+    fb.className = 'feedback-box wrong';
+    fb.textContent = '🤔 Not quite — try the next round and you\'ll get it!';
+    document.getElementById('earn-display').innerHTML = `<div style="font-size:14px;color:#791F1F;margin-top:4px">Keep trying — you can do it!</div>`;
+  }
+
+  if (currentRound < rounds.length - 1) document.getElementById('btn-next').style.display = '';
+  else fb.textContent += ' 🎊 You finished all rounds!';
+}
+
+function nextRound() { currentRound++; buildRound(); }
+
+function resetGame() {
+  currentRound = 0; points = 0; savePoints(); updateScoreUI();
+  document.getElementById('earn-display').innerHTML = '';
+  buildRound();
+}
+
+updateScoreUI();
+buildRound();
+</script>
+</body>
+</html>
